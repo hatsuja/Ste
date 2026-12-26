@@ -3,11 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Overlay de Transmisión</title>
-
-  <!-- =====================================================================
-       SECCIÓN 1: ESTILOS BASE (TRANSPARENCIA TOTAL PARA OBS STUDIO)
-       ===================================================================== -->
+  <title>Editor de Overlay — 9:16 y 16:9</title>
   <style>
     * {
       box-sizing: border-box;
@@ -15,438 +11,927 @@
       padding: 0;
     }
 
-    /* Fondo 100% transparente en toda la página para usar sobre la cámara */
+    /* Fondo transparente total por defecto (usado en OBS con ?obs=true) */
     html,
     body {
       width: 100%;
       height: 100%;
-      background: transparent !important;
-      background-color: rgba(0, 0, 0, 0) !important;
+      background: transparent;
       overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
-    /* Contenedor principal con la resolución exacta (9:16 o 16:9) */
-    #lienzo {
+    /* =====================================================================
+       MODO OBS (?obs=true) — 100% transparente, sin interfaz ni bordes
+       ===================================================================== */
+    body.modo-obs {
+      background: transparent !important;
+      background-color: rgba(0, 0, 0, 0) !important;
+    }
+
+    body.modo-obs .solo-editor {
+      display: none !important;
+    }
+
+    body.modo-obs #lienzo {
       position: relative;
       background: transparent !important;
       overflow: hidden;
+      transform: none !important;
     }
 
-    /* Contenedor individual de cada widget */
     .widget-contenedor {
       position: absolute;
-      background: transparent !important;
-      border: none;
+      background: transparent;
       overflow: hidden;
     }
 
-    /* Marco incrustado transparente */
     .widget-iframe {
       display: block;
       width: 100%;
       height: 100%;
       border: none;
-      background: transparent !important;
-      color-scheme: normal;
+      background: transparent;
     }
 
-    /* ===================================================================
-       ESTILOS DEL MODO EDITOR VISUAL (SOLO ACTIVOS CON ?editar=true)
-       En OBS Studio nunca se aplican estas reglas.
-       =================================================================== */
+    /* =====================================================================
+       MODO EDITOR (Al abrir la página normalmente en el navegador)
+       ===================================================================== */
     body.modo-editor {
-      background: #111115 !important;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-family: system-ui, -apple-system, sans-serif;
-      color: #f4f4f6;
+      background: #0f0f13;
+      color: #f4f4f8;
+      display: grid;
+      grid-template-rows: 58px 1fr;
+      grid-template-columns: 310px 1fr;
+      height: 100vh;
+      width: 100vw;
       user-select: none;
     }
 
-    body.modo-editor #barra-editor {
-      position: fixed;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 99999;
+    /* Barra superior */
+    #barra-superior {
+      grid-column: 1 / -1;
+      background: #17171d;
+      border-bottom: 1px solid #2a2a36;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 12px;
+      z-index: 100;
+    }
+
+    .grupo-barra {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 8px 14px;
-      background: #1e1e26;
-      border: 1px solid #353545;
-      border-radius: 999px;
-      font-size: 13px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
 
-    body.modo-editor #barra-editor button {
-      background: #2c2c38;
+    .marca {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.2px;
       color: #ffffff;
-      border: 1px solid #44445a;
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 12px;
-      cursor: pointer;
     }
 
-    body.modo-editor #barra-editor button.primario {
+    .btn {
+      background: #252530;
+      color: #f4f4f8;
+      border: 1px solid #38384a;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover {
+      background: #323241;
+      border-color: #4d4d66;
+    }
+
+    .btn-primario {
       background: #ff2e63;
       border-color: #ff2e63;
+      color: #ffffff;
       font-weight: 600;
     }
 
+    .btn-primario:hover {
+      background: #e52254;
+      border-color: #e52254;
+    }
+
+    .btn-peligro {
+      background: #3b1c24;
+      border-color: #6b2938;
+      color: #ff99ae;
+    }
+
+    .btn-peligro:hover {
+      background: #522430;
+    }
+
+    .selector-formato {
+      display: flex;
+      background: #0f0f13;
+      border: 1px solid #2f2f3f;
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .selector-formato button {
+      background: transparent;
+      border: none;
+      color: #a6a6bd;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .selector-formato button.activo {
+      background: #2f2f3f;
+      color: #ffffff;
+    }
+
+    /* Panel lateral izquierdo (Capas + Propiedades) */
+    #panel-lateral {
+      background: #15151b;
+      border-right: 1px solid #2a2a36;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 14px;
+      gap: 16px;
+    }
+
+    .seccion-panel h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #9595ad;
+      margin-bottom: 10px;
+    }
+
+    #lista-capas {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .item-capa {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      background: #1f1f28;
+      border: 1px solid #2e2e3d;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      gap: 8px;
+    }
+
+    .item-capa.seleccionada {
+      border-color: #ff2e63;
+      background: #281b24;
+    }
+
+    .item-capa-nombre {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .item-capa-acciones button {
+      background: transparent;
+      border: none;
+      color: #b7b7cf;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px 4px;
+    }
+
+    .item-capa-acciones button:hover {
+      color: #ffffff;
+    }
+
+    /* Formulario de propiedades */
+    .campo {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .campo label {
+      font-size: 11px;
+      color: #a6a6bd;
+    }
+
+    .campo input,
+    .campo select {
+      width: 100%;
+      background: #0f0f13;
+      border: 1px solid #323244;
+      border-radius: 8px;
+      color: #ffffff;
+      padding: 7px 9px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .campo input:focus,
+    .campo select:focus {
+      border-color: #ff2e63;
+    }
+
+    .fila-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .sin-seleccion {
+      font-size: 12px;
+      color: #84849d;
+      line-height: 1.45;
+      background: #1a1a22;
+      border: 1px dashed #323244;
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    /* Área central del lienzo */
+    #area-trabajo {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #101015;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px);
+      background-size: 24px 24px;
+      overflow: hidden;
+    }
+
+    #etiqueta-lienzo {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      font-size: 12px;
+      color: #b4b4cc;
+      background: rgba(23, 23, 29, 0.85);
+      border: 1px solid #2e2e3d;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
     body.modo-editor #lienzo {
-      background-color: #1c1c22 !important;
-      background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px) !important;
-      background-size: 24px 24px !important;
-      border: 2px solid #ff2e63;
-      box-shadow: 0 0 40px rgba(0, 0, 0, 0.65);
+      position: relative;
+      background-color: #1a1a22;
+      background-image:
+        linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%);
+      background-size: 40px 40px;
+      background-position: 0 0, 0 20px, 20px -20px, -20px 0;
+      border: 2px solid #3c3c52;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
       transform-origin: center center;
-      margin-top: 44px;
     }
 
     body.modo-editor .widget-contenedor {
-      outline: 2px dashed rgba(255, 46, 99, 0.85);
-      background: rgba(255, 255, 255, 0.04) !important;
+      outline: 2px dashed rgba(255, 255, 255, 0.25);
+    }
+
+    body.modo-editor .widget-contenedor.seleccionado {
+      outline: 3px solid #ff2e63;
     }
 
     .editor-escudo {
       position: absolute;
       inset: 0;
-      cursor: move;
       z-index: 5;
+      cursor: move;
       background: transparent;
     }
 
-    .editor-etiqueta {
+    .editor-etiqueta-widget {
       position: absolute;
       top: 0;
       left: 0;
       z-index: 10;
-      padding: 6px 10px;
       background: rgba(255, 46, 99, 0.92);
       color: #ffffff;
-      font-size: 16px;
+      font-size: 20px;
       font-weight: 600;
+      padding: 6px 12px;
       pointer-events: none;
       white-space: nowrap;
-    }
-
-    .editor-placeholder {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 20px;
-      color: #b4b4c6;
-      font-size: 22px;
-      background: rgba(30, 30, 38, 0.55);
     }
 
     .editor-redimensionar {
       position: absolute;
       right: 0;
       bottom: 0;
-      width: 28px;
-      height: 28px;
+      width: 34px;
+      height: 34px;
       z-index: 15;
       cursor: nwse-resize;
       background: linear-gradient(135deg, transparent 50%, #ff2e63 50%);
+    }
+
+    /* Ventana modal para añadir widget */
+    #modal-fondo {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+
+    #modal-fondo.abierto {
+      display: flex;
+    }
+
+    #modal-caja {
+      width: min(440px, 92vw);
+      background: #181820;
+      border: 1px solid #323244;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    #modal-caja h2 {
+      font-size: 17px;
+      margin-bottom: 14px;
+    }
+
+    .modal-botones {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    /* Aviso flotante (toast) */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #23232f;
+      border: 1px solid #ff2e63;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      z-index: 10000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    #toast.visible {
+      opacity: 1;
     }
   </style>
 </head>
 <body>
 
-  <!-- Lienzo principal donde se cargarán todos los widgets -->
-  <main id="lienzo"></main>
+  <!-- BARRA SUPERIOR (Solo visible en modo editor) -->
+  <header id="barra-superior" class="solo-editor">
+    <div class="grupo-barra">
+      <span class="marca">Overlay Studio</span>
+      <div class="selector-formato" role="group" aria-label="Resolución">
+        <button id="btn-9-16" type="button">9:16 Vertical</button>
+        <button id="btn-16-9" type="button">16:9 Horizontal</button>
+      </div>
+    </div>
+
+    <div class="grupo-barra">
+      <button id="btn-copiar-obs" class="btn" type="button">🔗 Copiar enlace OBS</button>
+      <button id="btn-añadir-widget" class="btn btn-primario" type="button">+ Añadir widget</button>
+    </div>
+  </header>
+
+  <!-- PANEL LATERAL IZQUIERDO (Solo visible en modo editor) -->
+  <aside id="panel-lateral" class="solo-editor">
+    <div class="seccion-panel">
+      <h3>Capas</h3>
+      <div id="lista-capas"></div>
+    </div>
+
+    <div class="seccion-panel">
+      <h3>Propiedades del widget</h3>
+      <div id="panel-propiedades"></div>
+    </div>
+  </aside>
+
+  <!-- ÁREA CENTRAL DEL LIENZO -->
+  <main id="area-trabajo">
+    <div id="etiqueta-lienzo" class="solo-editor"></div>
+    <div id="lienzo"></div>
+  </main>
+
+  <!-- MODAL PARA AÑADIR NUEVO WIDGET -->
+  <div id="modal-fondo" class="solo-editor">
+    <div id="modal-caja">
+      <h2>Añadir nuevo widget</h2>
+      <div class="campo">
+        <label for="nuevo-nombre">Nombre de la capa</label>
+        <input id="nuevo-nombre" type="text" placeholder="Ej. Wheel of Fortune, Alertas, Chat..." />
+      </div>
+      <div class="campo">
+        <label for="nuevo-url">Enlace URL del widget</label>
+        <input id="nuevo-url" type="url" placeholder="https://..." />
+      </div>
+      <div class="fila-2">
+        <div class="campo">
+          <label for="nuevo-ancho">Ancho (px)</label>
+          <input id="nuevo-ancho" type="number" value="700" min="50" />
+        </div>
+        <div class="campo">
+          <label for="nuevo-alto">Alto (px)</label>
+          <input id="nuevo-alto" type="number" value="700" min="50" />
+        </div>
+      </div>
+      <div class="modal-botones">
+        <button id="btn-cancelar-modal" class="btn" type="button">Cancelar</button>
+        <button id="btn-confirmar-widget" class="btn btn-primario" type="button">Agregar al lienzo</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="solo-editor"></div>
 
   <script>
     /* =======================================================================
-       SECCIÓN 2: CONFIGURACIÓN PRINCIPAL (EDITA AQUÍ)
+       CONFIGURACIÓN BASE (Opcional: widgets fijos que quieras guardar en código)
        ======================================================================= */
+    const RESOLUCION_INICIAL = "9:16"; // "9:16" o "16:9"
 
-    // 1) SELECCIÓN DE RESOLUCIÓN:
-    // Cambia esta línea entre "9:16" (Vertical 1080x1920) o "16:9" (Horizontal 1920x1080).
-    // Consejo: También puedes cambiarla en la URL sin editar el archivo:
-    //   ?res=9:16   o   ?res=16:9
-    const RESOLUCION = "9:16";
-
-    // 2) MODO EDITOR VISUAL:
-    // Mantén siempre en false para usar en OBS Studio (100% transparente).
-    // Para mover y ajustar tamaños visualmente en tu navegador, abre tu enlace con ?editar=true
-    const MODO_EDITOR_POR_DEFECTO = false;
-
-    /* =======================================================================
-       SECCIÓN 3: LISTA DE WIDGETS PERSONALIZABLES (AÑADE TUS ENLACES AQUÍ)
-       =======================================================================
-       Propiedades de cada widget:
-       - nombre:   Etiqueta para identificar la capa.
-       - url:      Cualquier enlace URL que quieras incrustar.
-       - activo:   true para mostrarlo, false para ocultarlo sin borrarlo.
-       - formato:  "todos" (aparece en ambos), "9:16" (solo vertical) o "16:9" (solo horizontal).
-       - x:        Posición horizontal en píxeles desde el borde izquierdo.
-       - y:        Posición vertical en píxeles desde el borde superior.
-       - ancho:    Ancho del widget en píxeles.
-       - alto:     Alto del widget en píxeles.
-       - capa:     Orden visual (z-index). Un número más alto aparece encima.
-       - escala:   Zoom interno opcional (1 = 100%, 0.8 = 80%, 1.2 = 120%).
-       - opacidad: Transparencia del widget (de 0 a 1).
-    */
-    const WIDGETS = [
-      // --- EJEMPLO FUNCIONAL (reemplaza la URL con tu enlace real) ---
-      {
-        nombre: "Wheel of Fortune",
-        url: "https://REEMPLAZA-CON-TU-ENLACE.com/widget",
-        activo: true,
-        formato: "todos",
-        x: 90,
-        y: 260,
-        ancho: 900,
-        alto: 900,
-        capa: 10,
-        escala: 1,
-        opacidad: 1
-      },
-
-      // --- PLANTILLA PARA AÑADIR MÁS WIDGETS (quita /* y */ para activarlo) ---
+    const WIDGETS_FIJOS = [
+      // Si prefieres dejar widgets fijos en el código, añade bloques aquí:
       /*
       {
-        nombre: "Alertas en vivo",
-        url: "https://tu-enlace-de-alertas.com/ejemplo",
+        id: "ejemplo-1",
+        nombre: "Mi Widget",
+        url: "https://tu-enlace.com/widget",
         activo: true,
-        formato: "todos",
-        x: 140,
-        y: 1250,
-        ancho: 800,
-        alto: 420,
-        capa: 20,
-        escala: 1,
-        opacidad: 1
-      },
+        x: 190,
+        y: 250,
+        ancho: 700,
+        alto: 700,
+        capa: 1
+      }
       */
     ];
 
     /* =======================================================================
-       SECCIÓN 4: MOTOR DEL OVERLAY (NO NECESITAS EDITAR ESTA PARTE)
+       MOTOR DEL EDITOR Y OVERLAY TRANSPARENTE
        ======================================================================= */
-
     const FORMATOS = {
       "9:16": { ancho: 1080, alto: 1920 },
       "16:9": { ancho: 1920, alto: 1080 }
     };
+    const CLAVE_STORAGE = "overlay_studio_config_v1";
 
-    const parametrosURL = new URLSearchParams(window.location.search);
-    const resolucionURL = parametrosURL.get("res");
-    const resolucionActiva = FORMATOS[resolucionURL] ? resolucionURL : (FORMATOS[RESOLUCION] ? RESOLUCION : "9:16");
-    const modoEditor = MODO_EDITOR_POR_DEFECTO || parametrosURL.get("editar") === "true";
+    const params = new URLSearchParams(window.location.search);
+    const esModoOBS = params.get("obs") === "true";
 
     const lienzo = document.getElementById("lienzo");
-    let factorEscalaEditor = 1;
+    const etiquetaLienzo = document.getElementById("etiqueta-lienzo");
+    const listaCapas = document.getElementById("lista-capas");
+    const panelPropiedades = document.getElementById("panel-propiedades");
+    const modalFondo = document.getElementById("modal-fondo");
+    const toast = document.getElementById("toast");
 
-    function aplicarResolucion(formato) {
-      const dimensiones = FORMATOS[formato];
-      lienzo.style.width = `${dimensiones.ancho}px`;
-      lienzo.style.height = `${dimensiones.alto}px`;
-      if (modoEditor) {
-        ajustarEscalaEditor(dimensiones.ancho, dimensiones.alto);
+    let estado = {
+      resolucion: RESOLUCION_INICIAL,
+      widgets: [...WIDGETS_FIJOS]
+    };
+    let idSeleccionado = null;
+    let escalaEditor = 1;
+
+    function mostrarToast(mensaje) {
+      toast.textContent = mensaje;
+      toast.classList.add("visible");
+      clearTimeout(mostrarToast._t);
+      mostrarToast._t = setTimeout(() => toast.classList.remove("visible"), 2600);
+    }
+
+    // Codificar / decodificar configuración en la URL para que OBS reciba exactamente lo que editaste
+    function codificarConfig(obj) {
+      const json = JSON.stringify(obj);
+      return btoa(unescape(encodeURIComponent(json)));
+    }
+
+    function decodificarConfig(texto) {
+      try {
+        const json = decodeURIComponent(escape(atob(texto)));
+        const parsed = JSON.parse(json);
+        if (parsed && Array.isArray(parsed.widgets)) return parsed;
+      } catch (e) {}
+      return null;
+    }
+
+    function cargarEstado() {
+      // 1. Si viene en la URL (?config=...), tiene prioridad (ideal para OBS)
+      const configURL = params.get("config");
+      if (configURL) {
+        const datos = decodificarConfig(configURL);
+        if (datos) {
+          estado = {
+            resolucion: FORMATOS[datos.resolucion] ? datos.resolucion : RESOLUCION_INICIAL,
+            widgets: datos.widgets
+          };
+          return;
+        }
+      }
+
+      // 2. Si no, cargar lo que guardaste en tu navegador
+      try {
+        const guardado = localStorage.getItem(CLAVE_STORAGE);
+        if (guardado) {
+          const parsed = JSON.parse(guardado);
+          if (parsed && Array.isArray(parsed.widgets)) {
+            estado = {
+              resolucion: FORMATOS[parsed.resolucion] ? parsed.resolucion : RESOLUCION_INICIAL,
+              widgets: parsed.widgets
+            };
+          }
+        }
+      } catch (e) {}
+
+      // Permitir forzar resolución con ?res=9:16 o ?res=16:9
+      const resParam = params.get("res");
+      if (FORMATOS[resParam]) {
+        estado.resolucion = resParam;
       }
     }
 
-    function esUrlDeEjemplo(url) {
-      return !url || typeof url !== "string" || url.includes("REEMPLAZA-CON-TU-ENLACE");
+    function guardarEstado() {
+      try {
+        localStorage.setItem(CLAVE_STORAGE, JSON.stringify(estado));
+      } catch (e) {}
+    }
+
+    function ajustarEscalaLienzo() {
+      const dim = FORMATOS[estado.resolucion];
+      lienzo.style.width = `${dim.ancho}px`;
+      lienzo.style.height = `${dim.alto}px`;
+
+      if (esModoOBS) {
+        lienzo.style.transform = "none";
+        return;
+      }
+
+      const area = document.getElementById("area-trabajo");
+      const margen = 64;
+      const sx = (area.clientWidth - margen) / dim.ancho;
+      const sy = (area.clientHeight - margen) / dim.alto;
+      escalaEditor = Math.max(0.1, Math.min(sx, sy, 1));
+      lienzo.style.transform = `scale(${escalaEditor})`;
+      etiquetaLienzo.textContent = `${estado.resolucion} (${dim.ancho}×${dim.alto}px)`;
+    }
+
+    function renderizarTodo() {
+      ajustarEscalaLienzo();
+      renderizarWidgets();
+      if (!esModoOBS) {
+        actualizarBotonesFormato();
+        renderizarCapas();
+        renderizarPropiedades();
+      }
+    }
+
+    function actualizarBotonesFormato() {
+      document.getElementById("btn-9-16").classList.toggle("activo", estado.resolucion === "9:16");
+      document.getElementById("btn-16-9").classList.toggle("activo", estado.resolucion === "16:9");
     }
 
     function renderizarWidgets() {
       lienzo.innerHTML = "";
 
-      WIDGETS.forEach((widget) => {
-        // Omitir widgets desactivados o exclusivos de otra resolución
-        if (widget.activo === false) return;
-        const formatoWidget = widget.formato || "todos";
-        if (formatoWidget !== "todos" && formatoWidget !== resolucionActiva) return;
+      estado.widgets.forEach((w) => {
+        if (w.activo === false) return;
 
-        const sinUrlReal = esUrlDeEjemplo(widget.url);
+        const cont = document.createElement("div");
+        cont.className = "widget-contenedor";
+        if (!esModoOBS && w.id === idSeleccionado) {
+          cont.classList.add("seleccionado");
+        }
+        cont.style.left = `${w.x}px`;
+        cont.style.top = `${w.y}px`;
+        cont.style.width = `${w.ancho}px`;
+        cont.style.height = `${w.alto}px`;
+        cont.style.zIndex = w.capa ?? 1;
 
-        // En OBS, si el usuario aún no pega una URL real, no mostramos recuadros de error
-        if (sinUrlReal && !modoEditor) return;
-
-        const contenedor = document.createElement("div");
-        contenedor.className = "widget-contenedor";
-        contenedor.style.left = `${widget.x ?? 0}px`;
-        contenedor.style.top = `${widget.y ?? 0}px`;
-        contenedor.style.width = `${widget.ancho ?? 400}px`;
-        contenedor.style.height = `${widget.alto ?? 400}px`;
-        contenedor.style.zIndex = widget.capa ?? 1;
-        contenedor.style.opacity = widget.opacidad ?? 1;
-
-        if (!sinUrlReal) {
+        if (w.url) {
           const iframe = document.createElement("iframe");
           iframe.className = "widget-iframe";
-          iframe.src = widget.url;
+          iframe.src = w.url;
           iframe.setAttribute("allowtransparency", "true");
           iframe.setAttribute("frameborder", "0");
           iframe.setAttribute("scrolling", "no");
           iframe.setAttribute("allow", "autoplay; fullscreen; clipboard-read; clipboard-write");
-
-          const escala = typeof widget.escala === "number" && widget.escala > 0 ? widget.escala : 1;
-          if (escala !== 1) {
-            iframe.style.width = `${100 / escala}%`;
-            iframe.style.height = `${100 / escala}%`;
-            iframe.style.transform = `scale(${escala})`;
-            iframe.style.transformOrigin = "top left";
-          }
-
-          contenedor.appendChild(iframe);
-        } else if (modoEditor) {
-          const aviso = document.createElement("div");
-          aviso.className = "editor-placeholder";
-          aviso.textContent = "Pega tu enlace URL en index.html para cargar este widget";
-          contenedor.appendChild(aviso);
+          cont.appendChild(iframe);
         }
 
-        if (modoEditor) {
-          activarControlesEditor(contenedor, widget);
+        if (!esModoOBS) {
+          const escudo = document.createElement("div");
+          escudo.className = "editor-escudo";
+
+          const etiq = document.createElement("div");
+          etiq.className = "editor-etiqueta-widget";
+          const actualizarEtiq = () => {
+            etiq.textContent = `${w.nombre || "Widget"} (${w.x}, ${w.y} • ${w.ancho}×${w.alto})`;
+          };
+          actualizarEtiq();
+
+          escudo.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            idSeleccionado = w.id;
+            renderizarCapas();
+            renderizarPropiedades();
+            document.querySelectorAll(".widget-contenedor").forEach((el) => el.classList.remove("seleccionado"));
+            cont.classList.add("seleccionado");
+
+            const ix = e.clientX;
+            const iy = e.clientY;
+            const ox = w.x;
+            const oy = w.y;
+
+            const onMove = (ev) => {
+              w.x = Math.round(ox + (ev.clientX - ix) / escalaEditor);
+              w.y = Math.round(oy + (ev.clientY - iy) / escalaEditor);
+              cont.style.left = `${w.x}px`;
+              cont.style.top = `${w.y}px`;
+              actualizarEtiq();
+              sincronizarInputsPropiedades(w);
+            };
+
+            const onUp = () => {
+              window.removeEventListener("pointermove", onMove);
+              window.removeEventListener("pointerup", onUp);
+              guardarEstado();
+            };
+
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", onUp);
+          });
+
+          const tirador = document.createElement("div");
+          tirador.className = "editor-redimensionar";
+          tirador.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            idSeleccionado = w.id;
+
+            const ix = e.clientX;
+            const iy = e.clientY;
+            const ow = w.ancho;
+            const oh = w.alto;
+
+            const onMove = (ev) => {
+              w.ancho = Math.max(50, Math.round(ow + (ev.clientX - ix) / escalaEditor));
+              w.alto = Math.max(50, Math.round(oh + (ev.clientY - iy) / escalaEditor));
+              cont.style.width = `${w.ancho}px`;
+              cont.style.height = `${w.alto}px`;
+              actualizarEtiq();
+              sincronizarInputsPropiedades(w);
+            };
+
+            const onUp = () => {
+              window.removeEventListener("pointermove", onMove);
+              window.removeEventListener("pointerup", onUp);
+              guardarEstado();
+            };
+
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", onUp);
+          });
+
+          cont.append(etiq, escudo, tirador);
         }
 
-        lienzo.appendChild(contenedor);
+        lienzo.appendChild(cont);
       });
     }
 
-    /* =======================================================================
-       SECCIÓN 5: CONTROLES DEL MODO EDITOR VISUAL (OPCIONAL CON ?editar=true)
-       ======================================================================= */
+    function renderizarCapas() {
+      listaCapas.innerHTML = "";
 
-    function ajustarEscalaEditor(ancho, alto) {
-      const margenX = 48;
-      const margenY = 100;
-      const escalaX = (window.innerWidth - margenX) / ancho;
-      const escalaY = (window.innerHeight - margenY) / alto;
-      factorEscalaEditor = Math.min(escalaX, escalaY, 1);
-      lienzo.style.transform = `scale(${factorEscalaEditor})`;
+      if (estado.widgets.length === 0) {
+        listaCapas.innerHTML = `<div class="sin-seleccion">Aún no hay widgets. Pulsa <strong>+ Añadir widget</strong> arriba a la derecha para pegar tu primer enlace.</div>`;
+        return;
+      }
+
+      estado.widgets.forEach((w) => {
+        const fila = document.createElement("div");
+        fila.className = "item-capa" + (w.id === idSeleccionado ? " seleccionada" : "");
+
+        const nombre = document.createElement("span");
+        nombre.className = "item-capa-nombre";
+        nombre.textContent = w.nombre || "Widget sin nombre";
+
+        const acciones = document.createElement("div");
+        acciones.className = "item-capa-acciones";
+
+        const btnOjo = document.createElement("button");
+        btnOjo.type = "button";
+        btnOjo.title = w.activo === false ? "Mostrar" : "Ocultar";
+        btnOjo.textContent = w.activo === false ? "🚫" : "👁";
+        btnOjo.onclick = (e) => {
+          e.stopPropagation();
+          w.activo = w.activo === false ? true : false;
+          guardarEstado();
+          renderizarTodo();
+        };
+
+        acciones.appendChild(btnOjo);
+        fila.append(nombre, acciones);
+        fila.onclick = () => {
+          idSeleccionado = w.id;
+          renderizarTodo();
+        };
+        listaCapas.appendChild(fila);
+      });
     }
 
-    function crearBarraEditor() {
-      const barra = document.createElement("div");
-      barra.id = "barra-editor";
+    function sincronizarInputsPropiedades(w) {
+      const elX = document.getElementById("prop-x");
+      const elY = document.getElementById("prop-y");
+      const elW = document.getElementById("prop-ancho");
+      const elH = document.getElementById("prop-alto");
+      if (elX) elX.value = w.x;
+      if (elY) elY.value = w.y;
+      if (elW) elW.value = w.ancho;
+      if (elH) elH.value = w.alto;
+    }
 
-      const info = document.createElement("span");
-      const dim = FORMATOS[resolucionActiva];
-      info.textContent = `Modo Editor | ${resolucionActiva} (${dim.ancho}×${dim.alto})`;
+    function renderizarPropiedades() {
+      const w = estado.widgets.find((item) => item.id === idSeleccionado);
+      if (!w) {
+        panelPropiedades.innerHTML = `<div class="sin-seleccion">Selecciona una capa o pulsa <strong>+ Añadir widget</strong> para editar su posición, tamaño o enlace URL.</div>`;
+        return;
+      }
 
-      const btnCambiar = document.createElement("button");
-      const otroFormato = resolucionActiva === "9:16" ? "16:9" : "9:16";
-      btnCambiar.textContent = `Cambiar a ${otroFormato}`;
-      btnCambiar.onclick = () => {
-        const nuevaURL = new URL(window.location.href);
-        nuevaURL.searchParams.set("res", otroFormato);
-        nuevaURL.searchParams.set("editar", "true");
-        window.location.href = nuevaURL.toString();
+      panelPropiedades.innerHTML = `
+        <div class="campo">
+          <label for="prop-nombre">Nombre</label>
+          <input id="prop-nombre" type="text" value="${(w.nombre || "").replace(/"/g, "&quot;")}" />
+        </div>
+        <div class="campo">
+          <label for="prop-url">Enlace URL</label>
+          <input id="prop-url" type="url" value="${(w.url || "").replace(/"/g, "&quot;")}" />
+        </div>
+        <div class="fila-2">
+          <div class="campo">
+            <label for="prop-x">Posición X (px)</label>
+            <input id="prop-x" type="number" value="${w.x}" />
+          </div>
+          <div class="campo">
+            <label for="prop-y">Posición Y (px)</label>
+            <input id="prop-y" type="number" value="${w.y}" />
+          </div>
+        </div>
+        <div class="fila-2">
+          <div class="campo">
+            <label for="prop-ancho">Ancho (px)</label>
+            <input id="prop-ancho" type="number" min="50" value="${w.ancho}" />
+          </div>
+          <div class="campo">
+            <label for="prop-alto">Alto (px)</label>
+            <input id="prop-alto" type="number" min="50" value="${w.alto}" />
+          </div>
+        </div>
+        <div class="campo">
+          <label for="prop-capa">Orden de capa (z-index)</label>
+          <input id="prop-capa" type="number" value="${w.capa ?? 1}" />
+        </div>
+        <button id="btn-eliminar-widget" class="btn btn-peligro" type="button" style="width:100%; margin-top:6px;">
+          Eliminar widget
+        </button>
+      `;
+
+      const bind = (id, key, esNumero = false) => {
+        document.getElementById(id).addEventListener("input", (e) => {
+          w[key] = esNumero ? parseInt(e.target.value, 10) || 0 : e.target.value;
+          guardarEstado();
+          renderizarWidgets();
+          if (key === "nombre") renderizarCapas();
+        });
       };
 
-      const btnCopiar = document.createElement("button");
-      btnCopiar.className = "primario";
-      btnCopiar.textContent = "Copiar configuración de WIDGETS";
-      btnCopiar.onclick = () => {
-        const codigo = `const WIDGETS = ${JSON.stringify(WIDGETS, null, 2)};`;
+      bind("prop-nombre", "nombre");
+      bind("prop-url", "url");
+      bind("prop-x", "x", true);
+      bind("prop-y", "y", true);
+      bind("prop-ancho", "ancho", true);
+      bind("prop-alto", "alto", true);
+      bind("prop-capa", "capa", true);
+
+      document.getElementById("btn-eliminar-widget").onclick = () => {
+        estado.widgets = estado.widgets.filter((item) => item.id !== w.id);
+        idSeleccionado = estado.widgets[0]?.id ?? null;
+        guardarEstado();
+        renderizarTodo();
+      };
+    }
+
+    // Eventos de la interfaz
+    function inicializarEventosEditor() {
+      document.getElementById("btn-9-16").onclick = () => {
+        estado.resolucion = "9:16";
+        guardarEstado();
+        renderizarTodo();
+      };
+
+      document.getElementById("btn-16-9").onclick = () => {
+        estado.resolucion = "16:9";
+        guardarEstado();
+        renderizarTodo();
+      };
+
+      document.getElementById("btn-añadir-widget").onclick = () => {
+        document.getElementById("nuevo-nombre").value = "";
+        document.getElementById("nuevo-url").value = "";
+        modalFondo.classList.add("abierto");
+        document.getElementById("nuevo-url").focus();
+      };
+
+      document.getElementById("btn-cancelar-modal").onclick = () => {
+        modalFondo.classList.remove("abierto");
+      };
+
+      document.getElementById("btn-confirmar-widget").onclick = () => {
+        const url = document.getElementById("nuevo-url").value.trim();
+        if (!url) {
+          mostrarToast("Pega una URL válida para añadir el widget");
+          return;
+        }
+        const nombre = document.getElementById("nuevo-nombre").value.trim() || `Widget ${estado.widgets.length + 1}`;
+        const ancho = Math.max(50, parseInt(document.getElementById("nuevo-ancho").value, 10) || 700);
+        const alto = Math.max(50, parseInt(document.getElementById("nuevo-alto").value, 10) || 700);
+        const dim = FORMATOS[estado.resolucion];
+
+        const nuevo = {
+          id: "w_" + Date.now(),
+          nombre,
+          url,
+          activo: true,
+          x: Math.round((dim.ancho - ancho) / 2),
+          y: Math.round((dim.alto - alto) / 2),
+          ancho,
+          alto,
+          capa: estado.widgets.length + 1
+        };
+
+        estado.widgets.push(nuevo);
+        idSeleccionado = nuevo.id;
+        guardarEstado();
+        modalFondo.classList.remove("abierto");
+        renderizarTodo();
+        mostrarToast("Widget añadido al lienzo");
+      };
+
+      document.getElementById("btn-copiar-obs").onclick = () => {
+        const base = window.location.origin + window.location.pathname;
+        const datos = codificarConfig(estado);
+        const enlaceOBS = `${base}?obs=true&config=${encodeURIComponent(datos)}`;
+
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(codigo).then(() => {
-            btnCopiar.textContent = "¡Copiado! Pégalo en index.html";
-            setTimeout(() => { btnCopiar.textContent = "Copiar configuración de WIDGETS"; }, 2200);
+          navigator.clipboard.writeText(enlaceOBS).then(() => {
+            mostrarToast("¡Enlace para OBS copiado! Pégalo como fuente de Navegador.");
           });
         } else {
-          window.prompt("Copia este bloque y reemplaza const WIDGETS en index.html:", codigo);
+          window.prompt("Copia este enlace y pégalo en OBS Studio:", enlaceOBS);
         }
       };
 
-      barra.append(info, btnCambiar, btnCopiar);
-      document.body.appendChild(barra);
+      window.addEventListener("resize", ajustarEscalaLienzo);
     }
 
-    function activarControlesEditor(contenedor, widget) {
-      const etiqueta = document.createElement("div");
-      etiqueta.className = "editor-etiqueta";
-      const actualizarEtiqueta = () => {
-        etiqueta.textContent = `${widget.nombre || "Widget"} | X:${widget.x} Y:${widget.y} | ${widget.ancho}×${widget.alto}`;
-      };
-      actualizarEtiqueta();
-
-      // Capa transparente para arrastrar sin que el iframe bloquee el puntero
-      const escudo = document.createElement("div");
-      escudo.className = "editor-escudo";
-
-      escudo.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        const inicioX = e.clientX;
-        const inicioY = e.clientY;
-        const xOriginal = widget.x ?? 0;
-        const yOriginal = widget.y ?? 0;
-
-        const mover = (ev) => {
-          widget.x = Math.round(xOriginal + (ev.clientX - inicioX) / factorEscalaEditor);
-          widget.y = Math.round(yOriginal + (ev.clientY - inicioY) / factorEscalaEditor);
-          contenedor.style.left = `${widget.x}px`;
-          contenedor.style.top = `${widget.y}px`;
-          actualizarEtiqueta();
-        };
-
-        const soltar = () => {
-          window.removeEventListener("pointermove", mover);
-          window.removeEventListener("pointerup", soltar);
-        };
-
-        window.addEventListener("pointermove", mover);
-        window.addEventListener("pointerup", soltar);
-      });
-
-      // Esquina inferior derecha para redimensionar
-      const tirador = document.createElement("div");
-      tirador.className = "editor-redimensionar";
-
-      tirador.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const inicioX = e.clientX;
-        const inicioY = e.clientY;
-        const anchoOriginal = widget.ancho ?? 400;
-        const altoOriginal = widget.alto ?? 400;
-
-        const redimensionar = (ev) => {
-          widget.ancho = Math.max(50, Math.round(anchoOriginal + (ev.clientX - inicioX) / factorEscalaEditor));
-          widget.alto = Math.max(50, Math.round(altoOriginal + (ev.clientY - inicioY) / factorEscalaEditor));
-          contenedor.style.width = `${widget.ancho}px`;
-          contenedor.style.height = `${widget.alto}px`;
-          actualizarEtiqueta();
-        };
-
-        const soltar = () => {
-          window.removeEventListener("pointermove", redimensionar);
-          window.removeEventListener("pointerup", soltar);
-        };
-
-        window.addEventListener("pointermove", redimensionar);
-        window.addEventListener("pointerup", soltar);
-      });
-
-      contenedor.append(etiqueta, escudo, tirador);
-    }
-
-    // Inicialización
-    if (modoEditor) {
+    // Arranque
+    cargarEstado();
+    if (esModoOBS) {
+      document.body.classList.add("modo-obs");
+    } else {
       document.body.classList.add("modo-editor");
-      crearBarraEditor();
-      window.addEventListener("resize", () => {
-        const dim = FORMATOS[resolucionActiva];
-        ajustarEscalaEditor(dim.ancho, dim.alto);
-      });
+      inicializarEventosEditor();
     }
-
-    aplicarResolucion(resolucionActiva);
-    renderizarWidgets();
+    renderizarTodo();
   </script>
 </body>
 </html>
