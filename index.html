@@ -48,8 +48,6 @@
 
     .widget-iframe {
       display: block;
-      width: 100%;
-      height: 100%;
       border: none;
       background: transparent;
     }
@@ -62,7 +60,7 @@
       color: #f4f4f8;
       display: grid;
       grid-template-rows: 58px 1fr;
-      grid-template-columns: 310px 1fr;
+      grid-template-columns: 320px 1fr;
       height: 100vh;
       width: 100vw;
       user-select: none;
@@ -166,6 +164,43 @@
     .selector-formato button.activo {
       background: #2f2f3f;
       color: #ffffff;
+    }
+
+    /* Botones segmentados para Ajustar / Rellenar / Adaptar */
+    .grupo-ajuste {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: #0f0f13;
+      border: 1px solid #323244;
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .grupo-ajuste button {
+      background: transparent;
+      border: none;
+      color: #a6a6bd;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 4px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .grupo-ajuste button:hover {
+      color: #ffffff;
+    }
+
+    .grupo-ajuste button.activo {
+      background: #ff2e63;
+      color: #ffffff;
+    }
+
+    .grupo-ajuste button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     /* Panel lateral izquierdo (Capas + Propiedades) */
@@ -287,6 +322,21 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
+    }
+
+    .caja-base {
+      background: #1a1a24;
+      border: 1px solid #2d2d3d;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .ayuda-mini {
+      font-size: 11px;
+      color: #8a8aa3;
+      line-height: 1.35;
+      margin-top: 4px;
     }
 
     .sin-seleccion {
@@ -498,7 +548,7 @@
       <h2>Añadir nuevo widget</h2>
       <div class="campo">
         <label for="nuevo-nombre">Nombre de la capa</label>
-        <input id="nuevo-nombre" type="text" placeholder="Ej. Wheel of Fortune, Alertas, Chat..." />
+        <input id="nuevo-nombre" type="text" placeholder="Ej. gogeta1, Alertas, Chat..." />
       </div>
       <div class="campo">
         <label for="nuevo-url">Enlace URL del widget</label>
@@ -507,11 +557,11 @@
       <div class="fila-2">
         <div class="campo">
           <label for="nuevo-ancho">Ancho (px)</label>
-          <input id="nuevo-ancho" type="number" value="700" min="50" />
+          <input id="nuevo-ancho" type="number" value="400" min="50" />
         </div>
         <div class="campo">
           <label for="nuevo-alto">Alto (px)</label>
-          <input id="nuevo-alto" type="number" value="700" min="50" />
+          <input id="nuevo-alto" type="number" value="400" min="50" />
         </div>
       </div>
       <div class="modal-botones">
@@ -525,10 +575,9 @@
 
   <script>
     /* =======================================================================
-       CONFIGURACIÓN BASE (Opcional: widgets fijos que quieras guardar en código)
+       CONFIGURACIÓN BASE
        ======================================================================= */
     const RESOLUCION_INICIAL = "9:16"; // "9:16" o "16:9"
-
     const WIDGETS_FIJOS = [];
 
     /* =======================================================================
@@ -578,6 +627,14 @@
       return null;
     }
 
+    function normalizarWidget(w) {
+      // Asegurar valores por defecto en widgets guardados anteriormente
+      if (!w.ajuste) w.ajuste = "ajustar"; // "ajustar" | "rellenar" | "adaptar"
+      if (!w.baseAncho || w.baseAncho < 20) w.baseAncho = w.ancho || 400;
+      if (!w.baseAlto || w.baseAlto < 20) w.baseAlto = w.alto || 400;
+      return w;
+    }
+
     function cargarEstado() {
       const configURL = params.get("config");
       if (configURL) {
@@ -585,7 +642,7 @@
         if (datos) {
           estado = {
             resolucion: FORMATOS[datos.resolucion] ? datos.resolucion : RESOLUCION_INICIAL,
-            widgets: datos.widgets
+            widgets: datos.widgets.map(normalizarWidget)
           };
           return;
         }
@@ -598,7 +655,7 @@
           if (parsed && Array.isArray(parsed.widgets)) {
             estado = {
               resolucion: FORMATOS[parsed.resolucion] ? parsed.resolucion : RESOLUCION_INICIAL,
-              widgets: parsed.widgets
+              widgets: parsed.widgets.map(normalizarWidget)
             };
           }
         }
@@ -621,6 +678,44 @@
       guardarEstado();
       renderizarTodo();
       mostrarToast(widget.bloqueado ? "Widget fijado con candado 🔒" : "Widget desbloqueado 🔓");
+    }
+
+    // Aplica el escalado proporcional sin deformar ni separar el contenido del iframe
+    function aplicarTransformacionIframe(iframe, w) {
+      const ajuste = w.ajuste || "ajustar";
+      const baseW = Math.max(20, w.baseAncho || w.ancho || 400);
+      const baseH = Math.max(20, w.baseAlto || w.alto || 400);
+      const contW = Math.max(20, w.ancho || 400);
+      const contH = Math.max(20, w.alto || 400);
+
+      if (ajuste === "adaptar") {
+        // Estira / adapta el viewport del iframe al tamaño exacto del contenedor
+        iframe.style.position = "static";
+        iframe.style.width = "100%";
+        iframe.style.height = "100%";
+        iframe.style.left = "0";
+        iframe.style.top = "0";
+        iframe.style.transform = "none";
+        return;
+      }
+
+      // Escalar proporcionalmente usando el tamaño base (como zoom real)
+      const sx = contW / baseW;
+      const sy = contH / baseH;
+      const escala = ajuste === "rellenar" ? Math.max(sx, sy) : Math.min(sx, sy);
+
+      const anchoFinal = baseW * escala;
+      const altoFinal = baseH * escala;
+      const offsetX = (contW - anchoFinal) / 2;
+      const offsetY = (contH - altoFinal) / 2;
+
+      iframe.style.position = "absolute";
+      iframe.style.width = `${baseW}px`;
+      iframe.style.height = `${baseH}px`;
+      iframe.style.left = `${offsetX}px`;
+      iframe.style.top = `${offsetY}px`;
+      iframe.style.transformOrigin = "top left";
+      iframe.style.transform = `scale(${escala})`;
     }
 
     function ajustarEscalaLienzo() {
@@ -662,6 +757,7 @@
 
       estado.widgets.forEach((w) => {
         if (w.activo === false) return;
+        normalizarWidget(w);
         const estaBloqueado = Boolean(w.bloqueado);
 
         const cont = document.createElement("div");
@@ -678,14 +774,16 @@
         cont.style.height = `${w.alto}px`;
         cont.style.zIndex = w.capa ?? 1;
 
+        let iframe = null;
         if (w.url) {
-          const iframe = document.createElement("iframe");
+          iframe = document.createElement("iframe");
           iframe.className = "widget-iframe";
           iframe.src = w.url;
           iframe.setAttribute("allowtransparency", "true");
           iframe.setAttribute("frameborder", "0");
           iframe.setAttribute("scrolling", "no");
           iframe.setAttribute("allow", "autoplay; fullscreen; clipboard-read; clipboard-write");
+          aplicarTransformacionIframe(iframe, w);
           cont.appendChild(iframe);
         }
 
@@ -709,7 +807,6 @@
             document.querySelectorAll(".widget-contenedor").forEach((el) => el.classList.remove("seleccionado"));
             cont.classList.add("seleccionado");
 
-            // Si tiene el candado puesto, se permite seleccionarlo pero NO moverlo
             if (w.bloqueado) return;
 
             const ix = e.clientX;
@@ -738,7 +835,6 @@
 
           cont.append(etiq, escudo);
 
-          // Solo mostrar el tirador de redimensionar si NO está bloqueado
           if (!estaBloqueado) {
             const tirador = document.createElement("div");
             tirador.className = "editor-redimensionar";
@@ -757,6 +853,7 @@
                 w.alto = Math.max(50, Math.round(oh + (ev.clientY - iy) / escalaEditor));
                 cont.style.width = `${w.ancho}px`;
                 cont.style.height = `${w.alto}px`;
+                if (iframe) aplicarTransformacionIframe(iframe, w);
                 actualizarEtiq();
                 sincronizarInputsPropiedades(w);
               };
@@ -801,7 +898,6 @@
         const acciones = document.createElement("div");
         acciones.className = "item-capa-acciones";
 
-        // Botón de candado
         const btnCandado = document.createElement("button");
         btnCandado.type = "button";
         btnCandado.className = estaBloqueado ? "candado-activo" : "";
@@ -812,7 +908,6 @@
           alternarCandado(w);
         };
 
-        // Botón de visibilidad
         const btnOjo = document.createElement("button");
         btnOjo.type = "button";
         btnOjo.title = w.activo === false ? "Mostrar" : "Ocultar";
@@ -852,8 +947,10 @@
         return;
       }
 
+      normalizarWidget(w);
       const estaBloqueado = Boolean(w.bloqueado);
       const disabledAttr = estaBloqueado ? "disabled" : "";
+      const ajuste = w.ajuste || "ajustar";
 
       panelPropiedades.innerHTML = `
         <div class="campo">
@@ -864,6 +961,33 @@
           <label for="prop-url">Enlace URL</label>
           <input id="prop-url" type="url" value="${(w.url || "").replace(/"/g, "&quot;")}" />
         </div>
+
+        <div class="campo">
+          <label>Modo de escalado</label>
+          <div class="grupo-ajuste">
+            <button type="button" data-ajuste="ajustar" class="${ajuste === "ajustar" ? "activo" : ""}" ${disabledAttr}>Ajustar</button>
+            <button type="button" data-ajuste="rellenar" class="${ajuste === "rellenar" ? "activo" : ""}" ${disabledAttr}>Rellenar</button>
+            <button type="button" data-ajuste="adaptar" class="${ajuste === "adaptar" ? "activo" : ""}" ${disabledAttr}>Adaptar</button>
+          </div>
+          <span class="ayuda-mini"><strong>Ajustar</strong> agranda o achica todo junto sin estirar ni separar el contenido.</span>
+        </div>
+
+        <div class="caja-base">
+          <div class="fila-2">
+            <div class="campo" style="margin-bottom:6px;">
+              <label for="prop-base-w">Base W (px)</label>
+              <input id="prop-base-w" type="number" min="50" value="${w.baseAncho}" ${disabledAttr} />
+            </div>
+            <div class="campo" style="margin-bottom:6px;">
+              <label for="prop-base-h">Base H (px)</label>
+              <input id="prop-base-h" type="number" min="50" value="${w.baseAlto}" ${disabledAttr} />
+            </div>
+          </div>
+          <button id="btn-fijar-base" class="btn" type="button" style="width:100%; font-size:12px; padding:5px 10px;" ${disabledAttr}>
+            Usar tamaño actual como base
+          </button>
+        </div>
+
         <div class="fila-2">
           <div class="campo">
             <label for="prop-x">Posición X (px)</label>
@@ -909,11 +1033,32 @@
 
       bind("prop-nombre", "nombre");
       bind("prop-url", "url");
+      bind("prop-base-w", "baseAncho", true);
+      bind("prop-base-h", "baseAlto", true);
       bind("prop-x", "x", true);
       bind("prop-y", "y", true);
       bind("prop-ancho", "ancho", true);
       bind("prop-alto", "alto", true);
       bind("prop-capa", "capa", true);
+
+      document.querySelectorAll(".grupo-ajuste button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          w.ajuste = btn.dataset.ajuste;
+          guardarEstado();
+          renderizarTodo();
+        });
+      });
+
+      const btnFijarBase = document.getElementById("btn-fijar-base");
+      if (btnFijarBase) {
+        btnFijarBase.onclick = () => {
+          w.baseAncho = w.ancho;
+          w.baseAlto = w.alto;
+          guardarEstado();
+          renderizarTodo();
+          mostrarToast(`Tamaño base fijado en ${w.baseAncho}×${w.baseAlto}px`);
+        };
+      }
 
       document.getElementById("btn-toggle-candado").onclick = () => {
         alternarCandado(w);
@@ -958,8 +1103,8 @@
           return;
         }
         const nombre = document.getElementById("nuevo-nombre").value.trim() || `Widget ${estado.widgets.length + 1}`;
-        const ancho = Math.max(50, parseInt(document.getElementById("nuevo-ancho").value, 10) || 700);
-        const alto = Math.max(50, parseInt(document.getElementById("nuevo-alto").value, 10) || 700);
+        const ancho = Math.max(50, parseInt(document.getElementById("nuevo-ancho").value, 10) || 400);
+        const alto = Math.max(50, parseInt(document.getElementById("nuevo-alto").value, 10) || 400);
         const dim = FORMATOS[estado.resolucion];
 
         const nuevo = {
@@ -968,6 +1113,9 @@
           url,
           activo: true,
           bloqueado: false,
+          ajuste: "ajustar",
+          baseAncho: ancho,
+          baseAlto: alto,
           x: Math.round((dim.ancho - ancho) / 2),
           y: Math.round((dim.alto - alto) / 2),
           ancho,
