@@ -123,6 +123,16 @@
       border-color: #e52254;
     }
 
+    .btn-bloqueo-activo {
+      background: #3b2f16;
+      border-color: #d99a26;
+      color: #ffd37a;
+    }
+
+    .btn-bloqueo-activo:hover {
+      background: #4d3d1c;
+    }
+
     .btn-peligro {
       background: #3b1c24;
       border-color: #6b2938;
@@ -201,11 +211,22 @@
       background: #281b24;
     }
 
+    .item-capa.seleccionada.bloqueada {
+      border-color: #d99a26;
+      background: #262015;
+    }
+
     .item-capa-nombre {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       flex: 1;
+    }
+
+    .item-capa-acciones {
+      display: flex;
+      align-items: center;
+      gap: 2px;
     }
 
     .item-capa-acciones button {
@@ -214,11 +235,17 @@
       color: #b7b7cf;
       cursor: pointer;
       font-size: 14px;
-      padding: 2px 4px;
+      padding: 2px 5px;
+      border-radius: 6px;
     }
 
     .item-capa-acciones button:hover {
       color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .item-capa-acciones button.candado-activo {
+      color: #ffd37a;
     }
 
     /* Formulario de propiedades */
@@ -249,6 +276,11 @@
     .campo input:focus,
     .campo select:focus {
       border-color: #ff2e63;
+    }
+
+    .campo input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
 
     .fila-2 {
@@ -314,12 +346,24 @@
       outline: 3px solid #ff2e63;
     }
 
+    body.modo-editor .widget-contenedor.bloqueado {
+      outline: 2px dashed rgba(217, 154, 38, 0.75);
+    }
+
+    body.modo-editor .widget-contenedor.seleccionado.bloqueado {
+      outline: 3px solid #d99a26;
+    }
+
     .editor-escudo {
       position: absolute;
       inset: 0;
       z-index: 5;
       cursor: move;
       background: transparent;
+    }
+
+    .editor-escudo.bloqueado {
+      cursor: default;
     }
 
     .editor-etiqueta-widget {
@@ -334,6 +378,11 @@
       padding: 6px 12px;
       pointer-events: none;
       white-space: nowrap;
+    }
+
+    .editor-etiqueta-widget.bloqueada {
+      background: rgba(217, 154, 38, 0.92);
+      color: #15151b;
     }
 
     .editor-redimensionar {
@@ -480,22 +529,7 @@
        ======================================================================= */
     const RESOLUCION_INICIAL = "9:16"; // "9:16" o "16:9"
 
-    const WIDGETS_FIJOS = [
-      // Si prefieres dejar widgets fijos en el código, añade bloques aquí:
-      /*
-      {
-        id: "ejemplo-1",
-        nombre: "Mi Widget",
-        url: "https://tu-enlace.com/widget",
-        activo: true,
-        x: 190,
-        y: 250,
-        ancho: 700,
-        alto: 700,
-        capa: 1
-      }
-      */
-    ];
+    const WIDGETS_FIJOS = [];
 
     /* =======================================================================
        MOTOR DEL EDITOR Y OVERLAY TRANSPARENTE
@@ -530,7 +564,6 @@
       mostrarToast._t = setTimeout(() => toast.classList.remove("visible"), 2600);
     }
 
-    // Codificar / decodificar configuración en la URL para que OBS reciba exactamente lo que editaste
     function codificarConfig(obj) {
       const json = JSON.stringify(obj);
       return btoa(unescape(encodeURIComponent(json)));
@@ -546,7 +579,6 @@
     }
 
     function cargarEstado() {
-      // 1. Si viene en la URL (?config=...), tiene prioridad (ideal para OBS)
       const configURL = params.get("config");
       if (configURL) {
         const datos = decodificarConfig(configURL);
@@ -559,7 +591,6 @@
         }
       }
 
-      // 2. Si no, cargar lo que guardaste en tu navegador
       try {
         const guardado = localStorage.getItem(CLAVE_STORAGE);
         if (guardado) {
@@ -573,7 +604,6 @@
         }
       } catch (e) {}
 
-      // Permitir forzar resolución con ?res=9:16 o ?res=16:9
       const resParam = params.get("res");
       if (FORMATOS[resParam]) {
         estado.resolucion = resParam;
@@ -584,6 +614,13 @@
       try {
         localStorage.setItem(CLAVE_STORAGE, JSON.stringify(estado));
       } catch (e) {}
+    }
+
+    function alternarCandado(widget) {
+      widget.bloqueado = !widget.bloqueado;
+      guardarEstado();
+      renderizarTodo();
+      mostrarToast(widget.bloqueado ? "Widget fijado con candado 🔒" : "Widget desbloqueado 🔓");
     }
 
     function ajustarEscalaLienzo() {
@@ -625,11 +662,15 @@
 
       estado.widgets.forEach((w) => {
         if (w.activo === false) return;
+        const estaBloqueado = Boolean(w.bloqueado);
 
         const cont = document.createElement("div");
         cont.className = "widget-contenedor";
         if (!esModoOBS && w.id === idSeleccionado) {
           cont.classList.add("seleccionado");
+        }
+        if (!esModoOBS && estaBloqueado) {
+          cont.classList.add("bloqueado");
         }
         cont.style.left = `${w.x}px`;
         cont.style.top = `${w.y}px`;
@@ -650,12 +691,13 @@
 
         if (!esModoOBS) {
           const escudo = document.createElement("div");
-          escudo.className = "editor-escudo";
+          escudo.className = "editor-escudo" + (estaBloqueado ? " bloqueado" : "");
 
           const etiq = document.createElement("div");
-          etiq.className = "editor-etiqueta-widget";
+          etiq.className = "editor-etiqueta-widget" + (estaBloqueado ? " bloqueada" : "");
           const actualizarEtiq = () => {
-            etiq.textContent = `${w.nombre || "Widget"} (${w.x}, ${w.y} • ${w.ancho}×${w.alto})`;
+            const prefijo = estaBloqueado ? "🔒 " : "";
+            etiq.textContent = `${prefijo}${w.nombre || "Widget"} (${w.x}, ${w.y} • ${w.ancho}×${w.alto})`;
           };
           actualizarEtiq();
 
@@ -666,6 +708,9 @@
             renderizarPropiedades();
             document.querySelectorAll(".widget-contenedor").forEach((el) => el.classList.remove("seleccionado"));
             cont.classList.add("seleccionado");
+
+            // Si tiene el candado puesto, se permite seleccionarlo pero NO moverlo
+            if (w.bloqueado) return;
 
             const ix = e.clientX;
             const iy = e.clientY;
@@ -691,38 +736,42 @@
             window.addEventListener("pointerup", onUp);
           });
 
-          const tirador = document.createElement("div");
-          tirador.className = "editor-redimensionar";
-          tirador.addEventListener("pointerdown", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            idSeleccionado = w.id;
+          cont.append(etiq, escudo);
 
-            const ix = e.clientX;
-            const iy = e.clientY;
-            const ow = w.ancho;
-            const oh = w.alto;
+          // Solo mostrar el tirador de redimensionar si NO está bloqueado
+          if (!estaBloqueado) {
+            const tirador = document.createElement("div");
+            tirador.className = "editor-redimensionar";
+            tirador.addEventListener("pointerdown", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              idSeleccionado = w.id;
 
-            const onMove = (ev) => {
-              w.ancho = Math.max(50, Math.round(ow + (ev.clientX - ix) / escalaEditor));
-              w.alto = Math.max(50, Math.round(oh + (ev.clientY - iy) / escalaEditor));
-              cont.style.width = `${w.ancho}px`;
-              cont.style.height = `${w.alto}px`;
-              actualizarEtiq();
-              sincronizarInputsPropiedades(w);
-            };
+              const ix = e.clientX;
+              const iy = e.clientY;
+              const ow = w.ancho;
+              const oh = w.alto;
 
-            const onUp = () => {
-              window.removeEventListener("pointermove", onMove);
-              window.removeEventListener("pointerup", onUp);
-              guardarEstado();
-            };
+              const onMove = (ev) => {
+                w.ancho = Math.max(50, Math.round(ow + (ev.clientX - ix) / escalaEditor));
+                w.alto = Math.max(50, Math.round(oh + (ev.clientY - iy) / escalaEditor));
+                cont.style.width = `${w.ancho}px`;
+                cont.style.height = `${w.alto}px`;
+                actualizarEtiq();
+                sincronizarInputsPropiedades(w);
+              };
 
-            window.addEventListener("pointermove", onMove);
-            window.addEventListener("pointerup", onUp);
-          });
+              const onUp = () => {
+                window.removeEventListener("pointermove", onMove);
+                window.removeEventListener("pointerup", onUp);
+                guardarEstado();
+              };
 
-          cont.append(etiq, escudo, tirador);
+              window.addEventListener("pointermove", onMove);
+              window.addEventListener("pointerup", onUp);
+            });
+            cont.appendChild(tirador);
+          }
         }
 
         lienzo.appendChild(cont);
@@ -738,8 +787,12 @@
       }
 
       estado.widgets.forEach((w) => {
+        const estaBloqueado = Boolean(w.bloqueado);
         const fila = document.createElement("div");
-        fila.className = "item-capa" + (w.id === idSeleccionado ? " seleccionada" : "");
+        fila.className =
+          "item-capa" +
+          (w.id === idSeleccionado ? " seleccionada" : "") +
+          (estaBloqueado ? " bloqueada" : "");
 
         const nombre = document.createElement("span");
         nombre.className = "item-capa-nombre";
@@ -748,6 +801,18 @@
         const acciones = document.createElement("div");
         acciones.className = "item-capa-acciones";
 
+        // Botón de candado
+        const btnCandado = document.createElement("button");
+        btnCandado.type = "button";
+        btnCandado.className = estaBloqueado ? "candado-activo" : "";
+        btnCandado.title = estaBloqueado ? "Desbloquear widget" : "Fijar widget con candado";
+        btnCandado.textContent = estaBloqueado ? "🔒" : "🔓";
+        btnCandado.onclick = (e) => {
+          e.stopPropagation();
+          alternarCandado(w);
+        };
+
+        // Botón de visibilidad
         const btnOjo = document.createElement("button");
         btnOjo.type = "button";
         btnOjo.title = w.activo === false ? "Mostrar" : "Ocultar";
@@ -759,7 +824,7 @@
           renderizarTodo();
         };
 
-        acciones.appendChild(btnOjo);
+        acciones.append(btnCandado, btnOjo);
         fila.append(nombre, acciones);
         fila.onclick = () => {
           idSeleccionado = w.id;
@@ -787,6 +852,9 @@
         return;
       }
 
+      const estaBloqueado = Boolean(w.bloqueado);
+      const disabledAttr = estaBloqueado ? "disabled" : "";
+
       panelPropiedades.innerHTML = `
         <div class="campo">
           <label for="prop-nombre">Nombre</label>
@@ -799,34 +867,39 @@
         <div class="fila-2">
           <div class="campo">
             <label for="prop-x">Posición X (px)</label>
-            <input id="prop-x" type="number" value="${w.x}" />
+            <input id="prop-x" type="number" value="${w.x}" ${disabledAttr} />
           </div>
           <div class="campo">
             <label for="prop-y">Posición Y (px)</label>
-            <input id="prop-y" type="number" value="${w.y}" />
+            <input id="prop-y" type="number" value="${w.y}" ${disabledAttr} />
           </div>
         </div>
         <div class="fila-2">
           <div class="campo">
             <label for="prop-ancho">Ancho (px)</label>
-            <input id="prop-ancho" type="number" min="50" value="${w.ancho}" />
+            <input id="prop-ancho" type="number" min="50" value="${w.ancho}" ${disabledAttr} />
           </div>
           <div class="campo">
             <label for="prop-alto">Alto (px)</label>
-            <input id="prop-alto" type="number" min="50" value="${w.alto}" />
+            <input id="prop-alto" type="number" min="50" value="${w.alto}" ${disabledAttr} />
           </div>
         </div>
         <div class="campo">
           <label for="prop-capa">Orden de capa (z-index)</label>
-          <input id="prop-capa" type="number" value="${w.capa ?? 1}" />
+          <input id="prop-capa" type="number" value="${w.capa ?? 1}" ${disabledAttr} />
         </div>
-        <button id="btn-eliminar-widget" class="btn btn-peligro" type="button" style="width:100%; margin-top:6px;">
+        <button id="btn-toggle-candado" class="btn ${estaBloqueado ? "btn-bloqueo-activo" : ""}" type="button" style="width:100%; margin-top:4px;">
+          ${estaBloqueado ? "🔒 Desbloquear posición" : "🔓 Fijar con candado"}
+        </button>
+        <button id="btn-eliminar-widget" class="btn btn-peligro" type="button" style="width:100%; margin-top:8px;">
           Eliminar widget
         </button>
       `;
 
       const bind = (id, key, esNumero = false) => {
-        document.getElementById(id).addEventListener("input", (e) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("input", (e) => {
           w[key] = esNumero ? parseInt(e.target.value, 10) || 0 : e.target.value;
           guardarEstado();
           renderizarWidgets();
@@ -842,6 +915,10 @@
       bind("prop-alto", "alto", true);
       bind("prop-capa", "capa", true);
 
+      document.getElementById("btn-toggle-candado").onclick = () => {
+        alternarCandado(w);
+      };
+
       document.getElementById("btn-eliminar-widget").onclick = () => {
         estado.widgets = estado.widgets.filter((item) => item.id !== w.id);
         idSeleccionado = estado.widgets[0]?.id ?? null;
@@ -850,7 +927,6 @@
       };
     }
 
-    // Eventos de la interfaz
     function inicializarEventosEditor() {
       document.getElementById("btn-9-16").onclick = () => {
         estado.resolucion = "9:16";
@@ -891,6 +967,7 @@
           nombre,
           url,
           activo: true,
+          bloqueado: false,
           x: Math.round((dim.ancho - ancho) / 2),
           y: Math.round((dim.alto - alto) / 2),
           ancho,
@@ -923,7 +1000,6 @@
       window.addEventListener("resize", ajustarEscalaLienzo);
     }
 
-    // Arranque
     cargarEstado();
     if (esModoOBS) {
       document.body.classList.add("modo-obs");
